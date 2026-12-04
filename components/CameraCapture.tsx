@@ -14,7 +14,25 @@ const stampTime = (d = new Date()) =>
   d.toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
 
 /** Burns the tag, step and current time into the bottom of the frame. */
-function drawStamp(ctx: CanvasRenderingContext2D, w: number, h: number, tag: string, step: string, recording?: boolean) {
+function drawStamp(ctx: CanvasRenderingContext2D, w: number, h: number, tag: string, step: string, recording?: boolean, recSeconds = 0) {
+  // Digital order tag: the first seconds of a repair video open with a large tag card (order, date, time),
+  // so the video is tied to this order without any paper slip.
+  if (recording && recSeconds < 3) {
+    const cw = w * 0.56, ch = h * 0.34, x = (w - cw) / 2, y = (h - ch) / 2 - h * 0.04;
+    ctx.fillStyle = "rgba(251,247,238,0.94)";
+    ctx.beginPath();
+    ctx.roundRect(x, y, cw, ch, w * 0.015);
+    ctx.fill();
+    ctx.fillStyle = "#d9572b";
+    ctx.font = `800 ${Math.round(w * 0.026)}px ui-sans-serif, system-ui, sans-serif`;
+    ctx.fillText("SUDHAAR · DIGITAL ORDER TAG", x + cw * 0.06, y + ch * 0.1);
+    ctx.fillStyle = "#1b1b1b";
+    ctx.font = `800 ${Math.round(w * 0.06)}px ui-monospace, monospace`;
+    ctx.fillText(tag, x + cw * 0.06, y + ch * 0.32);
+    ctx.fillStyle = "#444";
+    ctx.font = `600 ${Math.round(w * 0.024)}px ui-monospace, monospace`;
+    ctx.fillText(stampTime(), x + cw * 0.06, y + ch * 0.72);
+  }
   const pad = Math.round(w * 0.02);
   const size = Math.max(14, Math.round(w * 0.03));
   const band = size * 2 + pad * 2.4;
@@ -125,6 +143,7 @@ function CameraSheet({ mode, tag, step, busy, onClose, onDone }: { mode: "photo"
   const recorder = useRef<MediaRecorder | null>(null);
   const raf = useRef<number>(0);
   const recordingRef = useRef(false);
+  const recStart = useRef(0);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -157,7 +176,7 @@ function CameraSheet({ mode, tag, step, busy, onClose, onDone }: { mode: "photo"
             }
             const ctx = c.getContext("2d")!;
             ctx.drawImage(v, 0, 0, c.width, c.height);
-            drawStamp(ctx, c.width, c.height, tag, step, recordingRef.current);
+            drawStamp(ctx, c.width, c.height, tag, step, recordingRef.current, recordingRef.current ? (performance.now() - recStart.current) / 1000 : 0);
           }
           raf.current = requestAnimationFrame(draw);
         };
@@ -196,6 +215,7 @@ function CameraSheet({ mode, tag, step, busy, onClose, onDone }: { mode: "photo"
     rec.onstop = () => onDone(new Blob(chunks, { type: (rec.mimeType || "video/webm").split(";")[0] }));
     rec.start(1000);
     recorder.current = rec;
+    recStart.current = performance.now();
     recordingRef.current = true;
     setSeconds(0);
     setRecording(true);

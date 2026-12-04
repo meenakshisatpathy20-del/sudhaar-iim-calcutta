@@ -742,7 +742,7 @@ export async function advance(orderId: string, action: Action, opts: AdvanceOpts
       // The repair video: the karigar records the repair, showing the order tag at the start.
       const video = typeof opts.repairVideo === "string" && VIDEO_FILE.test(opts.repairVideo) ? opts.repairVideo : undefined;
       if (video) o.repairVideo = { file: video, at: now(), tag: videoTag(o) };
-      if (!o.repairVideo && !opts.stage) throw new FlowError(`Record the repair video first, showing the tag ${videoTag(o)} at the start.`);
+      if (!o.repairVideo && !opts.stage) throw new FlowError(`Record the repair video first (it is stamped with the digital tag ${videoTag(o)}, date and time).`);
       o.afterPhoto = opts.afterPhoto;
       log(o, { status: "repaired", actor: "karigar", message: o.repairVideo ? "Karigar marked the repair done, with an after photo and the repair video." : messages.mark_repaired });
       const check = await checkCompletion(o);
