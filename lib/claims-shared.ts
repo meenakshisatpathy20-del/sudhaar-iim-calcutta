@@ -44,6 +44,10 @@ export function claimStage(c: Complaint): ClaimStage {
 
 export const MAX_EVIDENCE = 8;
 
+/** While Sudhaar has the item (picked up, at the karigar, on the way back) a "missing item" claim can be raised before delivery. */
+export const IN_CUSTODY = ["picked_up", "at_karigar", "repairing", "repaired", "out_for_delivery"] as const;
+export const inCustody = (o: { status: string; mode: string }) => o.mode === "pickup" && (IN_CUSTODY as readonly string[]).includes(o.status);
+
 export function slaDue(createdAt: string, priority: ClaimPriority) {
   return new Date(new Date(createdAt).getTime() + SLA_HOURS[priority] * 3600_000).toISOString();
 }

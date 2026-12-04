@@ -26,7 +26,7 @@ import { capturePayment, checkoutSignatureValid, createRazorpayOrder, describeRa
 import { canRate, liveStats, orderKarigars } from "./reviews";
 import { acceptSlot, pickupSlots } from "./slots";
 import { warrantyDays, warrantyDaysLeft } from "./warranty";
-import { activity, DEFAULT_PRIORITY, isOpenClaim, slaDue } from "./claims-shared";
+import { activity, DEFAULT_PRIORITY, inCustody, isOpenClaim, slaDue } from "./claims-shared";
 import { announceClaim, announceDecision } from "./claims";
 import { notifyOrder } from "./sms";
 import type { Account, Category, Complaint, DB, FamilyPay, Job, Karigar, Order, OrderEvent, OrderStatus, PickupSlot, Quote } from "./types";
@@ -1075,8 +1075,10 @@ export async function raiseComplaint(
 ): Promise<Order> {
   const current = readDB().orders.find((o) => o.id === orderId);
   if (!current) throw new FlowError("Order not found", 404);
-  if (!current.paypal.captureId) throw new FlowError("Complaints open after the item is delivered and paid.");
-  if (warrantyDaysLeft(current) < 0) throw new FlowError(`The ${warrantyDays(current)}-day warranty for this repair has ended.`);
+  // Before delivery the only claim is a missing item (Sudhaar Protect covers it); everything else opens after delivery.
+  const missingInCustody = !current.paypal.captureId && input.issue === "missing" && inCustody(current);
+  if (!current.paypal.captureId && !missingInCustody) throw new FlowError("Complaints open after the item is delivered and paid. Before that, you can only report a missing item.");
+  if (!missingInCustody && warrantyDaysLeft(current) < 0) throw new FlowError(`The ${warrantyDays(current)}-day warranty for this repair has ended.`);
   if (current.complaints.some(isOpenClaim)) throw new FlowError("You already have an open claim for this repair. We'll update you on it.");
   const details = String(input.details ?? "").trim().slice(0, 1000);
   if (details.length < 5) throw new FlowError("Tell us a little about what went wrong.");
@@ -1184,6 +1186,17 @@ export async function resolveComplaint(
       if (amount <= 0) throw new FlowError("Enter the amount to pay");
       c.resolution = { action: "protect", amount, at: now() };
       close("resolved", `Sudhaar Protect payout of $${amount.toFixed(2)} (item value) approved`);
+      // Lost before delivery: the customer's held payment is never taken.
+      if (!o.paypal.captureId && o.status !== "cancelled") {
+        if (o.rail !== "razorpay" && o.paypal.authorizationId) {
+          try {
+            await voidAuthorization(o.paypal.authorizationId);
+          } catch (e) {
+            log(o, { actor: "system", kind: "error", message: `Could not release the PayPal hold: ${describePayPalError(e).message}` });
+          }
+        }
+        log(o, { status: "cancelled", actor: "admin", kind: "paypal", message: "Item lost while with Sudhaar: the held payment is released and never taken.", ref: o.paypal.authorizationId });
+      }
       log(o, { actor: "admin", kind: "paypal", message: `Sudhaar Protect pays the customer $${amount.toFixed(2)}, the full value of the item, from the Protect fund (2% + 2% of every order). Sandbox: recorded, transfer to the customer's UPI is queued.` });
     } else if (decision.action === "re_repair") {
       c.resolution = { action: "re_repair", at: now() };

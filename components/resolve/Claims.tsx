@@ -191,7 +191,7 @@ export function ClaimForm({ order, onCancel }: { order: Order; onCancel?: () => 
       {step === 0 && (
         <div className="space-y-2">
           <p className="text-sm font-semibold">{t("oWhatWrong")}</p>
-          {ISSUES.map((i) => (
+          {(order.paypal.captureId ? ISSUES : (["missing"] as Complaint["issue"][])).map((i) => (
             <button
               key={i}
               onClick={() => setIssue(i)}

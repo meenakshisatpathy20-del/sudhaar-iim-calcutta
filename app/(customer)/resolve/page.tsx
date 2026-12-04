@@ -9,7 +9,7 @@ import { useLang } from "@/components/LanguageProvider";
 import { ClaimCard, ClaimForm } from "@/components/resolve/Claims";
 import { api } from "@/components/api";
 import { Input } from "@/components/ui/input";
-import { isOpenClaim } from "@/lib/claims-shared";
+import { inCustody, isOpenClaim } from "@/lib/claims-shared";
 import { CATEGORY_ICON } from "@/components/CategoryIcon";
 import { orderRupees } from "@/components/Inr";
 import { Badge } from "@/components/ui/badge";
@@ -57,7 +57,7 @@ function Resolve() {
 
   const delivered = orders.filter((o) => o.paypal.captureId);
   const open = (o: Order) => o.complaints.some(isOpenClaim);
-  const eligible = delivered.filter((o) => warrantyDaysLeft(o) >= 0);
+  const eligible = [...orders.filter((o) => !o.paypal.captureId && inCustody(o)), ...delivered.filter((o) => warrantyDaysLeft(o) >= 0)];
   const expired = delivered.filter((o) => warrantyDaysLeft(o) < 0);
   const q = query.trim().toLowerCase();
   const shown = claims.filter(

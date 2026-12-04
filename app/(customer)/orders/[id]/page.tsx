@@ -7,7 +7,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import { ArrowLeft, BadgeCheck, ChevronDown, Copy, ExternalLink, LifeBuoy, Leaf, Navigation, PhoneCall, PiggyBank, Receipt, ShieldCheck, Sparkles, XCircle } from "lucide-react";
 import { AfterDelivery } from "@/components/AfterDelivery";
 import { ClaimCard } from "@/components/resolve/Claims";
-import { isOpenClaim } from "@/lib/claims-shared";
+import { inCustody, isOpenClaim } from "@/lib/claims-shared";
 import { warrantyDays, warrantyDaysLeft } from "@/lib/warranty";
 import { api, money } from "@/components/api";
 import { EventLog } from "@/components/EventLog";
@@ -386,6 +386,12 @@ function OrderPageInner({ params }: { params: Promise<{ id: string }> }) {
         </Card>
 
         {captured && <ResolveHub order={order} />}
+        {!captured && inCustody(order) && !order.complaints.some(isOpenClaim) && (
+          <Link href={`/resolve?order=${order.id}`} className="block rounded-2xl bg-muted/50 p-3 text-xs text-muted-foreground ring-1 ring-border hover:bg-muted" data-demo="report-missing">
+            {t("rhMissingLink")}
+          </Link>
+        )}
+        {!captured && order.complaints.length > 0 && <ResolveHub order={order} />}
 
         <Card>
           <CardContent>

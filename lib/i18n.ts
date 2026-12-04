@@ -886,6 +886,7 @@ const BASE = {
     camDenied: "Camera permission is off. Allow the camera for this site and try again.",
     camVideoHint: "Show the tag {tag} first, then the repair. Keep your hands and the item in view.",
     camPhotoHint: "Fit the whole item in the frame.",
+    rhMissingLink: "Item not back and the Saathi not reachable? Report it missing: Sudhaar Protect covers its full value. →",
     // -- end added --
   },
   hi: {
@@ -1746,6 +1747,7 @@ const BASE = {
     camDenied: "कैमरा अनुमति बंद है। इस साइट को कैमरा दें और फिर कोशिश करें।",
     camVideoHint: "पहले टैग {tag} दिखाएँ, फिर मरम्मत। हाथ और सामान फ़्रेम में रखें।",
     camPhotoHint: "पूरा सामान फ़्रेम में रखें।",
+    rhMissingLink: "सामान वापस नहीं आया और साथी से संपर्क नहीं? गुम होने की रिपोर्ट करें: सुधार प्रोटेक्ट पूरा मूल्य देता है। →",
     // -- end added --
   },
 } as const;
