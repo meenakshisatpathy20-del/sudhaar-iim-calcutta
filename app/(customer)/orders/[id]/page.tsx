@@ -21,6 +21,7 @@ import { langMeta } from "@/lib/i18n";
 import { STATUS_PROGRESS, StatusPill } from "@/components/StatusPill";
 import { Timeline } from "@/components/Timeline";
 import { TrustReceipt } from "@/components/TrustReceipt";
+import { CertChips, ProofCard, ProtectCard } from "@/components/TrustExtras";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -160,6 +161,7 @@ function OrderPageInner({ params }: { params: Promise<{ id: string }> }) {
                 </div>
               </Link>
             )}
+            <CertChips karigar={order.kind !== "basket" ? karigar : undefined} saathi={saathi} showSaathi={order.mode === "pickup"} />
           </CardContent>
         </Card>
 
@@ -283,6 +285,8 @@ function OrderPageInner({ params }: { params: Promise<{ id: string }> }) {
           </Card>
         )}
 
+        <ProofCard order={order} />
+
         {order.status === "paid_out" && (
           <Card className="relative overflow-hidden bg-gradient-to-br from-marigold/15 via-card to-teal/10">
             <CardContent className="space-y-3">
@@ -321,6 +325,7 @@ function OrderPageInner({ params }: { params: Promise<{ id: string }> }) {
             }
           />
         )}
+        {order.status !== "cancelled" && <ProtectCard order={order} />}
         <TrustReceipt order={order} quote={quote} />
         <Card>
           <CardContent className="space-y-3 text-sm">
@@ -372,6 +377,7 @@ function OrderPageInner({ params }: { params: Promise<{ id: string }> }) {
                 {order.payouts.map((p) => (
                   <Row key={`${p.to}-${p.label ?? ""}`} k={p.to === "karigar" ? `${p.label ?? "Karigar"} ${t("oKarigarShare")}` : `${p.label ?? t("oSaathi")} ${t("oSaathiShare")}`} v={`${money(p.amount)} · ${p.status}`} />
                 ))}
+                {order.split.protect ? <Row k={t("oProtectShare")} v={money(order.split.protect)} /> : null}
                 <Row k="Sudhaar" v={money(order.split.platform)} />
                 {order.donation > 0 && <Row k={t("oToolFund")} v={money(order.donation)} />}
               </div>

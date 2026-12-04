@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, BadgeCheck, Camera, Clock, KeyRound, List, Map as MapIcon, Recycle, ShieldCheck, Sparkles, Star, Truck, Wallet } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Camera, Clock, KeyRound, List, Map as MapIcon, Recycle, ShieldCheck, Sparkles, Star, Truck, Umbrella, Video, Wallet, Fingerprint } from "lucide-react";
 import { CouponBox, type AppliedCoupon } from "@/components/CouponBox";
 import { LoginSheet } from "@/components/LoginSheet";
 import { useSession } from "@/components/SessionProvider";
@@ -16,7 +16,7 @@ import Link from "next/link";
 import { useLang } from "@/components/LanguageProvider";
 import { MicButton } from "@/components/MicButton";
 import { NeighbourhoodMap } from "@/components/NeighbourhoodMap";
-import { PhotoPicker } from "@/components/PhotoPicker";
+import { CameraCapture } from "@/components/CameraCapture";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { SlotPicker } from "@/components/SlotPicker";
@@ -147,7 +147,7 @@ function Fix() {
               <h1 className="text-2xl font-bold">{t("describeTitle")}</h1>
               <p className="text-sm text-muted-foreground">{t("describeSub")}</p>
             </div>
-            <PhotoPicker label={t("snap")} onUploaded={(f) => setPhoto(f)} />
+            <CameraCapture compact={false} tag="Snap & Quote" step="Item photo" label={t("snap")} onUploaded={(f) => setPhoto(f)} />
             <div className="flex items-start gap-2">
               <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("askPlaceholder")} className="min-h-24" />
               <MicButton onText={setDescription} />
@@ -328,6 +328,14 @@ function Fix() {
                 </span>
               </div>
             </div>
+            <div className="flex items-start gap-3 rounded-2xl bg-teal/10 p-3 text-xs ring-1 ring-teal/25" data-demo="protect-booking">
+              <ShieldCheck className="mt-0.5 size-5 shrink-0 text-teal" />
+              <p>
+                <b className="text-sm text-teal">{t("prBookTitle", { cover: rupees(Math.max(quote.newPrice, offer.price)) })}</b>
+                <br />
+                <span className="text-muted-foreground">{t("prBookBody")}</span>
+              </p>
+            </div>
             <CouponBox repairCharge={offer.price} pickupFee={offer.pickupFee} value={coupon} onChange={setCoupon} />
             {!account?.care && (
               <Link href="/care" className="block rounded-2xl bg-teal/10 p-3 text-xs text-teal ring-1 ring-teal/25 hover:bg-teal/15">
@@ -365,6 +373,9 @@ function Summary({ step, photo, description, quote, offer, payUsd }: { step: num
     [KeyRound, t("fixGuardOtp")],
     [Camera, t("fixGuardPhoto")],
     [ShieldCheck, t("fixGuardWarranty")],
+    [Fingerprint, t("fixGuardEkyc")],
+    [Video, t("fixGuardVideo")],
+    [Umbrella, t("fixGuardProtect")],
     [Truck, t("fixGuardTrack")],
   ];
   return (

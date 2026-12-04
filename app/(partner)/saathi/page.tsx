@@ -1,6 +1,6 @@
 "use client";
 
-import { PhotoPicker } from "@/components/PhotoPicker";
+import { CameraCapture } from "@/components/CameraCapture";
 import { ResendOtp } from "@/components/partner/ResendOtp";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Home, LocateFixed, MapPin, Navigation, Play, Square, Store } from "lucide-react";
@@ -339,15 +339,17 @@ function Trip({ order, karigars, onDone }: { order: Order; karigars: Record<stri
             ? { action: "deliver", label: t("saDeliver"), otp: true }
             : null;
 
-  // No photo of the item yet (phone bookings): the Saathi takes it at pickup for the AI repair check.
-  const needsPhoto = step?.action === "pickup" && (basket ? (order.jobs ?? []).some((j) => !j.beforePhoto) : !order.beforePhoto);
+  // Handover photo: at pickup and at delivery the Saathi photographs the item in front of the customer.
+  // If there is no photo of the item yet (phone bookings) the pickup photo is also the "before" photo.
+  const needsPhoto = step?.action === "pickup" || step?.action === "deliver";
   async function run() {
     if (!step) return;
     setBusy(true);
     setError(null);
     try {
-      await api(`/api/orders/${order.id}/action`, { action: step.action, otp, beforePhoto: photo });
+      await api(`/api/orders/${order.id}/action`, { action: step.action, otp, handoverPhoto: photo });
       setOtp("");
+      setPhoto(undefined);
       onDone();
     } catch (e) {
       setError((e as Error).message);
@@ -391,12 +393,12 @@ function Trip({ order, karigars, onDone }: { order: Order; karigars: Record<stri
             </>
           )}
           {needsPhoto && (
-            <div className="space-y-1">
-              <p className="text-xs font-semibold">{t("saBeforePhoto")}</p>
-              <PhotoPicker compact label={t("saBeforePhotoBtn")} onUploaded={(f) => setPhoto(f)} />
+            <div className="space-y-1" data-demo="handover-photo">
+              <p className="text-xs font-semibold">{step.action === "pickup" ? t("saHandoverPickup") : t("saHandoverDelivery")}</p>
+              <CameraCapture key={step.action} tag={order.id} step={step.action === "pickup" ? "Pickup handover" : "Delivery handover"} label={t("saHandoverBtn")} onUploaded={(f) => setPhoto(f)} />
             </div>
           )}
-          <Button className="w-full" disabled={busy || (step.otp && otp.length !== 4) || (needsPhoto && order.bookedBy === "phone" && !photo)} onClick={run}>
+          <Button className="w-full" disabled={busy || (step.otp && otp.length !== 4) || (needsPhoto && !photo)} onClick={run}>
             {busy ? "…" : step.label}
           </Button>
         </>

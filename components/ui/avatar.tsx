@@ -4,7 +4,9 @@ import { cn } from "@/lib/utils";
 /** Initials avatar with a karigar's colour. */
 function Avatar({ name, color, className }: { name: string; color?: string; className?: string }) {
   const initials = name
-    .split(" ")
+    .replace(/\(.*?\)/g, "")
+    .trim()
+    .split(/\s+/)
     .map((p) => p[0])
     .slice(0, 2)
     .join("");

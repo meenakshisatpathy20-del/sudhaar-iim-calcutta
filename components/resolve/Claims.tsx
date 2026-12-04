@@ -11,7 +11,7 @@ import type { ClaimPriority, ClaimStatus, Complaint, Order } from "@/lib/types";
 import { api, money } from "../api";
 import { rupees } from "../Inr";
 import { useLang } from "../LanguageProvider";
-import { PhotoPicker } from "../PhotoPicker";
+import { CameraCapture } from "../CameraCapture";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/input";
 
@@ -243,7 +243,7 @@ export function ClaimForm({ order, onCancel }: { order: Order; onCancel?: () => 
             </div>
             {photos.length < 5 && (
               <div className="mt-2">
-                <PhotoPicker key={picker} compact label={photos.length ? t("rhAddAnother") : t("oAddPhoto")} onUploaded={(f) => (setPhotos((p) => [...p, f].slice(0, 5)), setPicker((k) => k + 1))} />
+                <CameraCapture key={picker} tag={order.id} step="Claim evidence" label={photos.length ? t("rhAddAnother") : t("oAddPhoto")} onUploaded={(f) => (setPhotos((p) => [...p, f].slice(0, 5)), setPicker((k) => k + 1))} />
               </div>
             )}
           </div>
@@ -336,7 +336,7 @@ export function EvidenceCard({ claim: c, canAdd, onAdded }: { claim: Complaint; 
       </div>
       {canAdd && evidence.length < MAX_EVIDENCE && (
         <div>
-          <PhotoPicker key={picker} compact label={t("rhAddEvidence")} onUploaded={(f) => add(f)} />
+          <CameraCapture key={picker} tag={c.id} step="Claim evidence" label={t("rhAddEvidence")} onUploaded={(f) => add(f)} />
         </div>
       )}
       {error && <p className="text-xs text-destructive">{error}</p>}

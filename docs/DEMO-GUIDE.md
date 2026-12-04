@@ -37,7 +37,7 @@ Sudhaar is **one website** with four roles. Customers use Home, My Repairs, Reso
    - Upload an after photo and press **Mark repaired**. Gemini compares the before and after photos; a photo the AI can't pass goes to a person, and the money stays held.
 6. **Saathi, deliver.** Press **Collect from karigar** and enter the **delivery OTP**. PayPal then:
    - captures the payment;
-   - pays the karigar 90% of the repair and the Saathi 75% of the pickup fee (Payouts);
+   - pays the karigar 88% of the repair and the Saathi 73% of the pickup fee (Payouts), with 2% + 2% to Sudhaar Protect;
    - issues a paid invoice (Invoicing).
 7. **Customer, after delivery.**
    - **Item passport**: money saved and kg kept out of landfill.
@@ -128,7 +128,7 @@ Sudhaar is **one website** with four roles. Customers use Home, My Repairs, Reso
 
 ## Money rules
 
-- The **karigar keeps 90%** of the repair price, the **Saathi 75%** of the pickup fee, and **tips 100%**. Sudhaar keeps the rest.
+- The **karigar keeps 88%** of the repair price, the **Saathi 73%** of the pickup fee (2% of each insures the item), and **tips 100%**. Sudhaar keeps the rest.
 - The customer's money is **held** (authorized) at booking and **captured only after the delivery OTP**. Cancelling before pickup **voids** the hold.
 - A higher price after inspection is a **second hold** for the difference, which the customer approves.
 - **Coupons** and **Sudhaar Care** discounts come out of Sudhaar's share, and coupons are capped by it. They go to PayPal as a discount line, and the karigar and Saathi are always paid in full.

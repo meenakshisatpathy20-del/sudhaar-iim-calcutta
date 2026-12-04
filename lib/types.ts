@@ -260,6 +260,22 @@ export interface ClaimActivity {
 }
 
 /** A Resolve Hub warranty claim. Fields after `resolution` were added later, so old claims may lack them. */
+export interface HandoverPhoto {
+  file: string;
+  at: string;
+  by: string;
+}
+
+/** What the Sudhaar team checked before deciding a claim (Resolve Hub verification). */
+export interface ClaimChecks {
+  handoverPhotos?: boolean;
+  repairVideo?: boolean;
+  customerEvidence?: boolean;
+  videoCall?: boolean;
+  inspection?: boolean;
+  history?: boolean;
+}
+
 export interface Complaint {
   id: string;
   createdAt: string;
@@ -272,8 +288,15 @@ export interface Complaint {
     reasoning: string;
     source: "gemini" | "simulated";
   };
+  checks?: ClaimChecks;
+  /** Video call with the customer to see the problem live (meet.jit.si room). */
+  videoCall?: { room: string; at: string };
+  /** A second karigar inspects the item when photos and video don't settle it. */
+  inspection?: { karigarId: string; shop: string; at: string; finding?: string };
   resolution?: {
-    action: "re_repair" | "refund" | "rejected";
+    action: "re_repair" | "refund" | "rejected" | "protect";
+    /** Fault proven against a partner: it goes on their eKYC certificate as a red flag. */
+    provenAgainst?: "karigar" | "saathi";
     amount?: number;
     refundId?: string;
     at: string;
@@ -400,7 +423,13 @@ export interface Order {
   donation: number;
   total: number;
   currency: "USD";
-  split: { karigar: number; saathi: number; platform: number; donation: number };
+  split: { karigar: number; saathi: number; platform: number; donation: number; /** Sudhaar Protect: 2% of the karigar's and 2% of the Saathi's gross share. */ protect?: number };
+  /** Sudhaar Protect item cover: if the item is lost, stolen or ruined while with Sudhaar, its full value (the AI new price). */
+  protect?: { cover: number; premium: number };
+  /** Photos the Saathi takes in front of the customer at each handover (with the OTP). */
+  handover?: { pickup?: HandoverPhoto; delivery?: HandoverPhoto };
+  /** The karigar's video of the repair, starting with the order tag shown to the camera. */
+  repairVideo?: { file: string; at: string; tag: string };
   pickupOtp: string;
   deliveryOtp: string;
   /**

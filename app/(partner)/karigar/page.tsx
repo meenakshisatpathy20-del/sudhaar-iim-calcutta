@@ -5,7 +5,8 @@ import { api } from "@/components/api";
 import { rupees } from "@/components/Inr";
 import { useLang } from "@/components/LanguageProvider";
 import { EarningsList, PartnerHeader, PayoutCheck, StatStrip, TabsN, usePartner, WeekChart, type PartnerData } from "@/components/partner/PartnerHome";
-import { PhotoPicker } from "@/components/PhotoPicker";
+import { CameraCapture } from "@/components/CameraCapture";
+import { RepairVideo, VideoPicker } from "@/components/VideoPicker";
 import { SlotLine } from "@/components/SlotLine";
 import { ResendOtp } from "@/components/partner/ResendOtp";
 import { ClaimCard } from "@/components/resolve/Claims";
@@ -14,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useOrders } from "@/components/useOrders";
 import { isOpenClaim } from "@/lib/claims-shared";
-import { INR_PER_USD } from "@/lib/pricing";
+import { INR_PER_USD, karigarShareOf } from "@/lib/pricing";
 import { langMeta } from "@/lib/i18n";
 import type { CompletionCheck, Job, Order } from "@/lib/types";
 
@@ -246,6 +247,7 @@ function KarigarJob({ order, canPrice, onDone }: { order: Order; canPrice: boole
   const [otp, setOtp] = useState("");
   const [photo, setPhoto] = useState<string>();
   const [before, setBefore] = useState<string>();
+  const [video, setVideo] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = (action: string, extra: object = {}) => post(`/api/orders/${order.id}/action`, { action, ...extra }, setBusy, setError, onDone);
@@ -282,7 +284,7 @@ function KarigarJob({ order, canPrice, onDone }: { order: Order; canPrice: boole
           {visit && !order.beforePhoto && (
             <div className="space-y-1">
               <p className="text-xs font-semibold">{t("saBeforePhoto")}</p>
-              <PhotoPicker compact label={t("saBeforePhotoBtn")} onUploaded={(f) => setBefore(f)} />
+              <CameraCapture tag={order.id} step="Before repair" label={t("saBeforePhotoBtn")} onUploaded={(f) => setBefore(f)} />
             </div>
           )}
           <Button className="w-full" disabled={busy || (visit && otp.length !== 4) || (visit && !order.beforePhoto && order.bookedBy === "phone" && !before)} onClick={() => run("start_repair", { otp, beforePhoto: before })}>
@@ -293,8 +295,9 @@ function KarigarJob({ order, canPrice, onDone }: { order: Order; canPrice: boole
       {order.status === "repairing" && (
         <>
           {order.completionCheck && !order.completionCheck.passed && <CheckNote check={order.completionCheck} />}
-          <PhotoPicker compact label={t("kaAfterPhoto")} onUploaded={(f) => setPhoto(f)} />
-          <Button className="w-full" disabled={busy || !photo || Boolean(waitingOnCustomer)} onClick={() => run("mark_repaired", { afterPhoto: photo })}>
+          {order.repairVideo ? <RepairVideo video={order.repairVideo} compact /> : <VideoPicker tag={order.id} onUploaded={(f) => setVideo(f)} />}
+          <CameraCapture tag={order.id} step="After repair" label={t("kaAfterPhoto")} onUploaded={(f) => setPhoto(f)} />
+          <Button className="w-full" disabled={busy || !photo || (!video && !order.repairVideo) || Boolean(waitingOnCustomer)} onClick={() => run("mark_repaired", { afterPhoto: photo, repairVideo: video })}>
             {busy ? t("kaChecking") : t("kaMarkRepaired")}
           </Button>
         </>
@@ -341,7 +344,7 @@ function BasketJobs({ order, karigarId, canPrice, onDone }: { order: Order; kari
         <div key={j.id} className="space-y-2 rounded-xl bg-muted/50 p-3 ring-1 ring-border">
           <p className="flex justify-between gap-2 text-sm">
             <span className="font-semibold">{j.item}</span>
-            <span className="text-xs text-muted-foreground">{t("kaYouEarn", { amount: rupees(j.price * 0.9) })}</span>
+            <span className="text-xs text-muted-foreground">{t("kaYouEarn", { amount: rupees(j.price * karigarShareOf(order)) })}</span>
           </p>
           <p className="text-xs text-muted-foreground">
             {j.issue} · {rupees(j.price)}
@@ -355,7 +358,7 @@ function BasketJobs({ order, karigarId, canPrice, onDone }: { order: Order; kari
           )}
           {j.status === "repairing" && (
             <>
-              <PhotoPicker compact label={t("kaAfterPhoto")} onUploaded={(f) => setPhotos((p) => ({ ...p, [j.id]: f }))} />
+              <CameraCapture tag={`${order.id} · ${j.item}`} step="After repair" label={t("kaAfterPhoto")} onUploaded={(f) => setPhotos((p) => ({ ...p, [j.id]: f }))} />
               <Button className="w-full" size="sm" disabled={busy === j.id || !photos[j.id] || (waitingOnCustomer && order.priceChange?.jobId === j.id)} onClick={() => run(j.id, "mark_repaired")}>
                 {busy === j.id ? t("kaChecking") : t("kaMarkRepaired")}
               </Button>

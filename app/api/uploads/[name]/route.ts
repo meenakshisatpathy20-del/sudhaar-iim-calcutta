@@ -4,7 +4,7 @@ import { currentAccount } from "@/lib/auth";
 import { uploadsDir } from "@/lib/db";
 import { loadUpload } from "@/lib/snapshot";
 
-const MIME: Record<string, string> = { ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp" };
+const MIME: Record<string, string> = { ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime" };
 
 export async function GET(req: Request, { params }: { params: Promise<{ name: string }> }) {
   const name = path.basename((await params).name);
@@ -15,11 +15,20 @@ export async function GET(req: Request, { params }: { params: Promise<{ name: st
   const full = path.join(uploadsDir(), name);
   if (!fs.existsSync(full)) {
     // After a restart the disk is empty: fetch the photo back from the saved copy (lib/snapshot.ts).
-    const saved = /^[\w-]+\.(jpg|png|webp)$/.test(name) ? await loadUpload(name) : null;
+    const saved = /^[\w-]+\.(jpg|png|webp|mp4|webm|mov)$/.test(name) ? await loadUpload(name) : null;
     if (!saved) return new Response("Not found", { status: 404 });
     fs.writeFileSync(full, saved);
   }
-  return new Response(fs.readFileSync(full), {
-    headers: { "Content-Type": MIME[path.extname(name)] ?? "application/octet-stream", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" },
-  });
+  const headers = { "Content-Type": MIME[path.extname(name)] ?? "application/octet-stream", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff", "Accept-Ranges": "bytes" };
+  const bytes = fs.readFileSync(full);
+  // Videos are played with seeking, so answer byte-range requests (Safari needs them to play at all).
+  const range = req.headers.get("range")?.match(/^bytes=(\d*)-(\d*)$/);
+  if (range && (range[1] || range[2])) {
+    const size = bytes.length;
+    const start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+    if (start >= size || start > end) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+    return new Response(bytes.subarray(start, end + 1), { status: 206, headers: { ...headers, "Content-Range": `bytes ${start}-${end}/${size}`, "Content-Length": String(end - start + 1) } });
+  }
+  return new Response(bytes, { headers: { ...headers, "Content-Length": String(bytes.length) } });
 }

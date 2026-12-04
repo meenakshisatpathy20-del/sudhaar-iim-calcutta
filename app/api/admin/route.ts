@@ -1,3 +1,4 @@
+import { protectFund } from "@/lib/trust";
 import { maskPhone, smsProvider } from "@/lib/sms";
 import { timings, voiceStats } from "@/lib/symphony";
 import { requireRole } from "@/lib/auth";
@@ -29,7 +30,7 @@ export async function GET(req: Request) {
     const refunded = sum(db.orders.flatMap((o) => o.paypal.refunds.map((r) => r.amount)));
     const discounts = sum(db.orders.filter((o) => o.paypal.captureId).map((o) => (o.discount?.care ?? 0) + (o.discount?.coupon?.amount ?? 0)));
     const careMembers = db.accounts.filter((a) => a.care?.status === "ACTIVE").length;
-    const money = { held, captured, tipsIn, paidOut, refunded, discounts, careMembers, careMonthly: round2(careMembers * CARE_PRICE_USD) };
+    const money = { held, captured, tipsIn, paidOut, refunded, discounts, careMembers, careMonthly: round2(careMembers * CARE_PRICE_USD), protect: protectFund(db) };
 
     // Every PayPal call the app made, newest first (from the order logs), for the "PayPal activity" tab.
     const paypalActivity = db.orders

@@ -14,7 +14,7 @@ import { CouponBox, type AppliedCoupon } from "@/components/CouponBox";
 import { rupees, rupeeTotal, UsdNote } from "@/components/Inr";
 import { useLang } from "@/components/LanguageProvider";
 import { MicButton } from "@/components/MicButton";
-import { PhotoPicker } from "@/components/PhotoPicker";
+import { CameraCapture } from "@/components/CameraCapture";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -117,7 +117,7 @@ export default function GharSafai() {
             <h2 className="flex items-center gap-2 text-lg font-bold">
               <Plus className="size-5 text-primary" /> {t("gharAddTitle")}
             </h2>
-            <PhotoPicker key={photoKey} label={t("snap")} onUploaded={(f) => setPhoto(f)} />
+            <CameraCapture key={photoKey} compact={false} tag="Ghar Safai" step="Item photo" label={t("snap")} onUploaded={(f) => setPhoto(f)} />
             <div className="flex items-start gap-2">
               <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t("askPlaceholder")} />
               <MicButton onText={setDescription} />

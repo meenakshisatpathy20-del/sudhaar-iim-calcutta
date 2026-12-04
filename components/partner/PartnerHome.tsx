@@ -6,6 +6,7 @@ import { api } from "../api";
 import { rupees } from "../Inr";
 import { useLang } from "../LanguageProvider";
 import { useSession } from "../SessionProvider";
+import { certIdFor } from "@/lib/cert";
 import { langMeta } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -91,6 +92,9 @@ export function PartnerHeader({ data, isAdmin, viewAs, setViewAs, onChange }: { 
           <p className="text-xs text-muted-foreground">{data.role === "karigar" ? t("kaKeep") : t("saKeep")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/id/${certIdFor(data.role === "karigar" ? "karigar" : "saathi", data.profile.id)}`} className="inline-flex items-center gap-1 rounded-full bg-teal/10 px-3 py-1 text-xs font-semibold text-teal ring-1 ring-teal/30 hover:bg-teal/20" data-demo="my-cert">
+            🪪 {t("kaMyCert")}
+          </Link>
           {data.role === "karigar" && (
             <Link href={`/karigars/${data.profile.id}`} className="rounded-full px-3 py-1 text-xs font-semibold text-primary ring-1 ring-primary/30 hover:bg-primary/10">
               {t("kaProfile")}

@@ -21,7 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
-import { PhotoPicker } from "@/components/PhotoPicker";
+import { CameraCapture } from "@/components/CameraCapture";
 import { cn } from "@/lib/utils";
 import type { Order } from "@/lib/types";
 
@@ -160,7 +160,7 @@ function TalkPageInner() {
           </SheetTrigger>
           <SheetContent>
             <SheetTitle>{t("attachPhoto")}</SheetTitle>
-            <PhotoPicker key={photoKey} onUploaded={(f) => setPhoto(f)} />
+            <CameraCapture key={photoKey} tag="AI assistant" step="Item photo" onUploaded={(f) => setPhoto(f)} />
           </SheetContent>
         </Sheet>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t("talkPlaceholder")} className="min-w-0 flex-1 bg-transparent px-1 text-sm outline-none placeholder:text-muted-foreground" />

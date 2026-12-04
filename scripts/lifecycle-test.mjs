@@ -5,13 +5,18 @@ let pass = 0, failN = 0;
 const check = (name, cond, extra = "") => { (cond ? pass++ : failN++); console.log(`${cond ? "PASS" : "FAIL"}  ${name}${extra ? "  " + extra : ""}`); };
 function session() {
   let cookie = "";
-  return async (path, body, method) => {
+  const fn = async (path, body, method) => {
     const res = await fetch(BASE + path, { method: method ?? (body ? "POST" : "GET"), headers: { "content-type": "application/json", cookie }, body: body ? JSON.stringify(body) : undefined });
     const sc = res.headers.getSetCookie?.() ?? [];
     for (const c of sc) if (c.startsWith("sudhaar_session=")) cookie = c.split(";")[0];
     let j; try { j = await res.json(); } catch { j = {}; }
     return { status: res.status, ...j };
   };
+  fn.upload = async (fd) => {
+    const res = await fetch(BASE + "/api/uploads", { method: "POST", headers: { cookie }, body: fd });
+    return { status: res.status, ...(await res.json().catch(() => ({}))) };
+  };
+  return fn;
 }
 const cust = session(), saathi = session(), kar = session(), admin = session(), other = session();
 await cust("/api/auth/demo", { role: "customer" });
@@ -35,9 +40,16 @@ await saathi("/api/auth/demo", { role: "saathi" });
 const sv = await saathi(`/api/orders/${id}`);
 check("saathi can view assigned order", sv.order?.id === id);
 check("saathi gets no OTPs", sv.order && !sv.order.pickupOtp && !sv.order.deliveryOtp && !JSON.stringify(sv.order).includes(o.pickupOtp));
-const wrong = await saathi(`/api/orders/${id}/action`, { action: "pickup", otp: "0000" === o.pickupOtp ? "1111" : "0000" });
+// A tiny real PNG and a minimal MP4 header stand in for the in-app camera photo and repair video.
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+const handoverUp = await (await fetch(BASE + "/api/uploads", { method: "POST", body: (() => { const fd = new FormData(); fd.append("file", new Blob([png], { type: "image/png" }), "h.png"); return fd; })() })).json();
+check("handover photo uploaded", handoverUp.file);
+const wrong = await saathi(`/api/orders/${id}/action`, { action: "pickup", otp: "0000" === o.pickupOtp ? "1111" : "0000", handoverPhoto: handoverUp.file });
 check("wrong pickup OTP rejected", wrong.status >= 400, wrong.error);
-const pk = await saathi(`/api/orders/${id}/action`, { action: "pickup", otp: o.pickupOtp });
+const noPhoto = await saathi(`/api/orders/${id}/action`, { action: "pickup", otp: o.pickupOtp });
+check("pickup without handover photo rejected", noPhoto.status >= 400, noPhoto.error);
+const pk = await saathi(`/api/orders/${id}/action`, { action: "pickup", otp: o.pickupOtp, handoverPhoto: handoverUp.file });
+check("pickup handover photo saved", pk.order?.handover?.pickup?.file === handoverUp.file);
 check("right pickup OTP accepted", pk.order?.status === "picked_up", pk.error ?? "");
 const drop = await saathi(`/api/orders/${id}/action`, { action: "drop_at_karigar" });
 check("dropped at karigar", drop.order?.status === "at_karigar", drop.error ?? "");
@@ -45,12 +57,19 @@ check("dropped at karigar", drop.order?.status === "at_karigar", drop.error ?? "
 await kar("/api/auth/demo", { role: "karigar" });
 const sr = await kar(`/api/orders/${id}/action`, { action: "start_repair" });
 check("karigar started repair", sr.order?.status === "repairing", sr.error ?? "");
-// upload a tiny real PNG as after photo
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 const fd = new FormData(); fd.append("file", new Blob([png], { type: "image/png" }), "a.png");
 const up = await (await fetch(BASE + "/api/uploads", { method: "POST", body: fd })).json();
 check("after photo uploaded", up.file);
-const mr = await kar(`/api/orders/${id}/action`, { action: "mark_repaired", afterPhoto: up.file });
+const noVideo = await kar(`/api/orders/${id}/action`, { action: "mark_repaired", afterPhoto: up.file });
+check("mark repaired without repair video rejected", noVideo.status >= 400, noVideo.error);
+const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypisom"), Buffer.alloc(12)]);
+const vfd = new FormData(); vfd.append("file", new Blob([mp4], { type: "video/mp4" }), "r.mp4");
+const vup = await (await fetch(BASE + "/api/uploads", { method: "POST", body: vfd })).json();
+check("anonymous video upload refused", !vup.file);
+const vres = await kar.upload(vfd);
+check("repair video uploaded", vres.file, vres.error ?? "");
+const mr = await kar(`/api/orders/${id}/action`, { action: "mark_repaired", afterPhoto: up.file, repairVideo: vres.file });
+check("repair video saved", mr.order?.repairVideo?.file === vres.file);
 const cc = mr.order?.completionCheck;
 console.log("      completion check:", JSON.stringify(cc));
 if (cc?.source !== "gemini") check("no-AI check does NOT auto-pass (held for human)", mr.order?.status === "repairing" && cc?.passed === false && cc?.needsReview === true, mr.error ?? "");
@@ -67,13 +86,15 @@ const wd = await saathi(`/api/orders/${id}/action`, { action: "deliver", otp: "9
 check("wrong delivery OTP rejected (no capture)", wd.status >= 400);
 const afterWrong = await cust(`/api/orders/${id}`);
 check("still not captured after wrong OTP", !afterWrong.order.paypal.captureId);
-const dl = await saathi(`/api/orders/${id}/action`, { action: "deliver", otp: o.deliveryOtp });
+const dl = await saathi(`/api/orders/${id}/action`, { action: "deliver", otp: o.deliveryOtp, handoverPhoto: handoverUp.file });
 check("right delivery OTP -> delivered/captured", ["delivered", "paid_out"].includes(dl.order?.status), dl.error ?? "");
 const fin = (await cust(`/api/orders/${id}`)).order;
 check("capture id recorded", fin.paypal.captureId, fin.paypal.captureId);
 check("payouts recorded", fin.payouts.length >= 2, fin.payouts.map((p) => `${p.to}:${p.amount}:${p.status}`).join(" "));
+const kLine = fin.payouts.find((p) => p.to === "karigar");
+check("karigar keeps 88%, Protect gets 2% + 2%", Math.abs(kLine.amount - Math.round(fin.repairCharge * 0.88 * 100) / 100) < 0.011 && fin.split.protect > 0 && fin.protect?.cover > 0, `karigar=${kLine.amount} protect=${fin.split.protect} cover=${fin.protect?.cover}`);
 // Idempotency: a second delivery request must not capture or pay out twice.
-const again = await saathi(`/api/orders/${id}/action`, { action: "deliver", otp: o.deliveryOtp });
+const again = await saathi(`/api/orders/${id}/action`, { action: "deliver", otp: o.deliveryOtp, handoverPhoto: handoverUp.file });
 const fin2 = (await cust(`/api/orders/${id}`)).order;
 check("repeat delivery rejected, no second capture", again.status >= 400 && fin2.paypal.captureId === fin.paypal.captureId && fin2.payouts.length === fin.payouts.length, `status=${again.status}`);
 // Webhooks: an unsigned (unverified) event must never change an order, even if sent twice.

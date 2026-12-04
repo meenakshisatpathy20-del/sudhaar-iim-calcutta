@@ -7,6 +7,7 @@ import { ArrowLeft, Bot, CreditCard, Gavel, Phone, ShieldCheck, Undo2, UserRound
 import { RequireLogin } from "@/components/LoginSheet";
 import { useLang } from "@/components/LanguageProvider";
 import { useSession } from "@/components/SessionProvider";
+import { OrderEvidence, VerifyPanel, type ClaimHistory } from "@/components/resolve/Verify";
 import { ActivityLog, claimItem, Conversation, EvidenceCard, PriorityBadge, SlaBadge, StageProgress, StatusBadge, useWhen } from "@/components/resolve/Claims";
 import { api, money } from "@/components/api";
 import { rupees } from "@/components/Inr";
@@ -17,7 +18,7 @@ import { CLAIM_PRIORITIES, claimStatusOf, isOpenClaim, priorityOf } from "@/lib/
 import { cn } from "@/lib/utils";
 import type { ClaimStatus, Complaint, Order } from "@/lib/types";
 
-type ClaimData = { claim: Complaint; order: Order; team?: { id: string; name: string }[]; warrantyDaysLeft: number };
+type ClaimData = { claim: Complaint; order: Order; team?: { id: string; name: string }[]; warrantyDaysLeft: number; history?: ClaimHistory; inspectors?: { id: string; shop: string }[] };
 
 export default function ClaimPage() {
   return (
@@ -123,6 +124,7 @@ function Claim() {
             )}
             {c.resolution && <Decision c={c} />}
           </section>
+          <OrderEvidence order={o} />
           <Conversation claim={c} me={me} onSent={load} />
           <EvidenceCard claim={c} canAdd={open && me !== "admin"} onAdded={load} />
           <ActivityLog claim={c} />
@@ -155,6 +157,7 @@ function Decision({ c }: { c: Complaint }) {
         </p>
       )}
       {r.action === "re_repair" && <p className="text-xs text-muted-foreground">{t("rhReRepairNote")}</p>}
+      {r.provenAgainst && <p className="text-xs font-semibold text-destructive">{t("rhProven", { who: r.provenAgainst === "karigar" ? t("certKarigar") : t("certSaathi") })}</p>}
       {r.reRepairOrderId && (
         <Link href={`/orders/${r.reRepairOrderId}`} className="text-xs font-semibold text-primary underline">
           {t("rhReRepairOrder", { id: r.reRepairOrderId })}
@@ -308,6 +311,8 @@ function ActionPanel({ data, onDone }: { data: ClaimData; onDone: () => void }) 
 
         <Textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="Remarks (shown to the customer and karigar in the conversation)" maxLength={500} />
 
+        <VerifyPanel claim={c} order={o} history={data.history} inspectors={data.inspectors} remarks={remarks} onDone={onDone} />
+
         {open ? (
           <>
             <div className="space-y-2 rounded-xl bg-muted/50 p-3">
@@ -338,14 +343,6 @@ function ActionPanel({ data, onDone }: { data: ClaimData; onDone: () => void }) 
                 Paid {money(o.total)}
                 {refunded > 0 && `, already refunded ${money(refunded)}`}. AI suggested {c.ai?.refundAmount ? money(c.ai.refundAmount) : "no refund"}.
               </p>
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" disabled={busy} onClick={() => act({ action: "decide", decision: "re_repair", remarks })}>
-                  Free re-repair
-                </Button>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => act({ action: "decide", decision: "rejected", remarks })}>
-                  Close without refund
-                </Button>
-              </div>
             </div>
           </>
         ) : (

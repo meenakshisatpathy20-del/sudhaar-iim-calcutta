@@ -22,7 +22,7 @@ Sudhaar fixes each of those problems:
 | "Is it worth repairing?" | **AI Snap & Quote**: repair-cost range vs. new price, so you see the saving |
 | "I'll get overcharged / I can't trust a stranger" | Price shown upfront, **the money is only held** (UPI / card via Razorpay, or PayPal) until delivery, OTP at every handover |
 | "What if it breaks again?" | 15-day warranty (30 with Sudhaar Care) and **Resolve Hub**, a full claims desk built into the site: claim ids, priority with a decision deadline (SLA), photo evidence, a three-way conversation (customer, karigar, Sudhaar team), status workflow, activity log, notifications, and PayPal refunds approved by a person |
-| Karigars get few customers and get paid late | Free listing, karigar keeps **90%** of the repair charge, **paid right after delivery** (Razorpay Route transfer for UPI / card orders, PayPal Payouts for PayPal orders) |
+| Karigars get few customers and get paid late | Free listing, karigar keeps **88%** of the repair charge (2% insures the item), **paid right after delivery** (Razorpay Route transfer for UPI / card orders, PayPal Payouts for PayPal orders) |
 
 ## What it does (end to end)
 
@@ -46,7 +46,7 @@ sequenceDiagram
   S->>AI: Before/after completion check
   R->>S: Delivery OTP verified
   S->>PP: Capture authorization
-  S->>PP: Payouts v1: 90% repair to karigar, 75% pickup fee to Saathi
+  S->>PP: Payouts v1: 88% repair to karigar, 73% pickup fee to Saathi
   S->>PP: Invoicing v2: digital bill, marked paid
   C->>S: Resolve Hub complaint (bill auto-attached)
   S->>AI: Review complaint + bill + photos
@@ -108,7 +108,7 @@ Most customers in India pay by UPI, so the booking page opens on **UPI · GPay �
 
 - **Same promise, local rail:** the Razorpay order uses **manual capture**, so a successful UPI or card payment is only *authorized* (held). Sudhaar **captures it on the delivery OTP**, exactly like the PayPal authorization. If the final price came out lower, the difference is refunded straight after capture. Cancelling before pickup simply never captures, and Razorpay releases the hold automatically.
 - **Never trusts the browser:** the checkout's HMAC signature is checked with the secret key, then the payment is fetched from Razorpay and must belong to this booking's Razorpay order, match the rupee bill to the paisa and be `authorized`. A forged or replayed payment is rejected.
-- **The split:** after capture, **Razorpay Route** transfers the karigar's 90% and the Saathi's 75% of the pickup fee to their linked accounts. Ghar Safai baskets pay each karigar for their own items.
+- **The split:** after capture, **Razorpay Route** transfers the karigar's 88% and the Saathi's 73% of the pickup fee to their linked accounts. Ghar Safai baskets pay each karigar for their own items.
 - **Price changes, tips and refunds** stay on the rail the customer chose: a higher price is a second UPI / card hold, a ₹50 tip goes in full to the karigar by Route, and Resolve Hub refunds go back through Razorpay.
 - **Tab closed mid-payment?** The `payment.authorized` webhook (signature-checked, processed once per event id) completes the booking anyway.
 - **Rupees end to end:** Razorpay charges the exact rupee bill the customer sees (each line rounded the way the bill shows it).
@@ -174,7 +174,7 @@ Built by **Meenakshi Satpathy**: the idea (from a real problem at home), researc
 | **A person decides every refund**; Gemini only suggests | AI is good at reading a bill and photos, but taking money back from a karigar is a judgement about a person's livelihood. |
 | **The family pays, the elder books** (Family Pay link by SMS) | In India the person who needs the repair and the person with a PayPal account are often different people in different cities. |
 | **Voice first, app optional** | The people who repair most (older people, small towns) are the least likely to install an app. A phone call works on any phone. |
-| **Street karigars, not our own staff** | They already have the skill and the shop; what they lack is customers and safe digital payment. Karigars keep 90% of the repair price. |
+| **Street karigars, not our own staff** | They already have the skill and the shop; what they lack is customers and safe digital payment. Karigars keep 88% of the repair price. |
 | **The karigar and Saathi get jobs by SMS** | They often don't watch an app either, so the voice-and-SMS layer serves both sides of the market. |
 
 ## Unit economics (one mixer repair, from the live pricing rules)
@@ -182,14 +182,15 @@ Built by **Meenakshi Satpathy**: the idea (from a real problem at home), researc
 | | ₹ |
 |---|---|
 | Customer pays: repair ₹383 + pickup ₹85 | **468** |
-| Karigar (90% of the repair) | 345 |
-| Repair Saathi (75% of the pickup fee) | 64 |
-| **Sudhaar keeps** (10% of repair + 25% of pickup) | **59** |
+| Karigar (88% of the repair) | 337 |
+| Repair Saathi (73% of the pickup fee) | 62 |
+| Sudhaar Protect item insurance (2% of repair + 2% of pickup) | 9 |
+| **Sudhaar keeps** (10% of repair + 25% of pickup) | **60** |
 | Phone-line cost for a phone booking: about 3 min of Bolna at $0.06/min (Bolna dashboard) | ≈ 15 |
 | SMS: about 5 texts per order (pay link, OTPs, delivery). Twilio's India rate is per segment and must be checked in the Twilio console; an Indian DLT SMS provider is usually cheaper | a few ₹ to ≈ 30 |
 | PayPal fees | per PayPal's rate for the market |
 
-So a website booking keeps roughly ₹59, and a phone booking still covers its call and texts. Ghar Safai baskets (several items, one pickup) and Sudhaar Care (a monthly subscription) raise the margin per trip. These are prototype prices in the PayPal sandbox (USD shown as ₹ at 85).
+So a website booking keeps roughly ₹60, and a phone booking still covers its call and texts. Ghar Safai baskets (several items, one pickup) and Sudhaar Care (a monthly subscription) raise the margin per trip. These are prototype prices in the PayPal sandbox (USD shown as ₹ at 85).
 
 ## Sponsor tools
 
@@ -357,7 +358,7 @@ Sudhaar works end to end today as a demo on Razorpay test mode and the PayPal sa
 - Every Indian neighbourhood already has skilled cobblers, tailors and appliance repairers. What's missing is **trust, pickup and fair, on-time payment**, which is exactly what Sudhaar adds.
 
 **How the money works (from the code, not a projection)**
-- Karigar keeps **90% of the repair**, the Saathi keeps **75% of the pickup fee**, and Sudhaar keeps the rest (`lib/pricing.ts`).
+- Karigar keeps **88% of the repair**, the Saathi keeps **73% of the pickup fee**, 2% + 2% goes to **Sudhaar Protect** (item insurance for the item's full value), and Sudhaar keeps the rest (`lib/pricing.ts`).
 - Example from a demo order: chappal repair ₹253 + pickup ₹85 = ₹338 → karigar about ₹228, Saathi about ₹64, Sudhaar about ₹46.
 - One order earns little, so growth comes from **bigger baskets** (Ghar Safai: several items, one trip) and **bulk drives** for housing societies, hostels and offices.
 
@@ -395,3 +396,12 @@ Sudhaar works end to end today as a demo on Razorpay test mode and the PayPal sa
 
 ## License
 [MIT](LICENSE)
+
+## Trust features (handover photos, repair video, eKYC certificate, Sudhaar Protect, Resolve Hub checks)
+
+- **In-app camera only.** Proof photos and the repair video are taken live in the app (`components/CameraCapture.tsx`); there is no gallery option. Every frame is stamped with the order tag, the step, the date and the time.
+- **Handover photos.** The Saathi must photograph the item in front of the customer at pickup and at delivery, along with the OTP. The server refuses the handover without it (`advance` in `lib/orders.ts`).
+- **Repair video.** The karigar records the repair, showing the order tag first. "Mark repaired" is refused without it. Videos up to 40 MB are served with byte ranges.
+- **eKYC certificate.** Every karigar and Saathi has a certificate id (`lib/cert.ts`) and a public page with a QR code: `/id/<id>`. It shows what was verified and any **red flags**: Resolve Hub claims proven against them. In the prototype the Sudhaar team does the eKYC; in the pilot a licensed eKYC provider does it.
+- **Sudhaar Protect.** 2% of the karigar's and 2% of the Saathi's share go to an item-insurance fund. Each order is covered for the item's full value (the AI new price). Resolve Hub can pay that value out. The admin overview shows the fund (`lib/trust.ts`).
+- **Resolve Hub verification.** Evidence from the order is shown automatically (handover photos, before/after photos, video, OTP times). The team works through a six-point checklist and can start a video call (Jitsi room), ask a second karigar to inspect, and see customer and partner claim history. Marking a partner at fault needs at least two checks and written remarks.

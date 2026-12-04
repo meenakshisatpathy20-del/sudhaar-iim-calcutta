@@ -20,7 +20,8 @@ import {
 } from "./paypal";
 import { careActive } from "./care";
 import { couponDiscount } from "./coupons";
-import { AVG_ITEM_KG, basketPickupFee, computeSplit, haversineKm, INR_PER_USD, karigarPrice, orderPaise, pickupFee, platformShare, round2, serviceModeFor, usdToPaise } from "./pricing";
+import { certIdFor } from "./cert";
+import { AVG_ITEM_KG, basketPickupFee, computeSplit, haversineKm, INR_PER_USD, karigarPrice, orderPaise, pickupFee, platformShare, round2, serviceModeFor, karigarShareOf, usdToPaise } from "./pricing";
 import { capturePayment, checkoutSignatureValid, createRazorpayOrder, describeRazorpayError, fetchPayment, razorpayMode, refundPayment, transferSplit } from "./razorpay";
 import { canRate, liveStats, orderKarigars } from "./reviews";
 import { acceptSlot, pickupSlots } from "./slots";
@@ -215,7 +216,8 @@ export async function createOrder(input: {
     trackToken: crypto.randomBytes(8).toString("hex"),
     total: split.total,
     currency: "USD",
-    split: { karigar: split.karigar, saathi: split.saathi, platform: split.platform, donation: split.donation },
+    split: { karigar: split.karigar, saathi: split.saathi, platform: split.platform, donation: split.donation, protect: split.protect },
+    protect: { cover: round2(Math.max(quote.newPrice, offer.price)), premium: split.protect },
     pickupOtp: otp(),
     deliveryOtp: otp(),
     paypal: { mode: paypalMode(), refunds: [] },
@@ -355,7 +357,8 @@ export async function createBasketOrder(input: {
     trackToken: crypto.randomBytes(8).toString("hex"),
     total: split.total,
     currency: "USD",
-    split: { karigar: split.karigar, saathi: split.saathi, platform: split.platform, donation: split.donation },
+    split: { karigar: split.karigar, saathi: split.saathi, platform: split.platform, donation: split.donation, protect: split.protect },
+    protect: { cover: round2(jobs.reduce((s, j) => s + Math.max(j.newPrice, j.price), 0)), premium: split.protect },
     pickupOtp: otp(),
     deliveryOtp: otp(),
     paypal: { mode: paypalMode(), refunds: [] },
@@ -633,7 +636,27 @@ const NEXT: Record<Action, { from: OrderStatus[]; to: OrderStatus; actor: OrderE
 const OTP_TRIES = 5;
 const OTP_COOLDOWN_MS = 15 * 60 * 1000;
 
-export async function advance(orderId: string, action: Action, opts: { otp?: string; afterPhoto?: string; beforePhoto?: string; jobId?: string } = {}): Promise<Order> {
+const PHOTO_FILE = /^[\w-]+\.(jpg|jpeg|png|webp)$/i;
+const VIDEO_FILE = /^[\w-]+\.(mp4|webm|mov)$/i;
+
+export interface AdvanceOpts {
+  otp?: string;
+  afterPhoto?: string;
+  beforePhoto?: string;
+  /** Saathi's photo of the item at a handover (pickup or delivery), taken in front of the customer. */
+  handoverPhoto?: string;
+  /** The karigar's repair video (uploaded file name). */
+  repairVideo?: string;
+  jobId?: string;
+  /** Stage demo (/pitch): one presenter plays every partner, so the partner-only photo and video steps are skipped and logged. */
+  stage?: boolean;
+  by?: string;
+}
+
+/** The tag a karigar shows to the camera at the start of the repair video, so the video is tied to this order. */
+export const videoTag = (o: Pick<Order, "id">) => o.id;
+
+export async function advance(orderId: string, action: Action, opts: AdvanceOpts = {}): Promise<Order> {
   const was = getOrder(orderId)?.status;
   let otpProblem: { message: string; resend?: boolean } | undefined;
   const order = await mutate(orderId, async (o) => {
@@ -675,6 +698,17 @@ export async function advance(orderId: string, action: Action, opts: { otp?: str
       fails[which] = 0;
     }
 
+    // Handover photos: the Saathi photographs the item in front of the customer when taking it (with the
+    // pickup OTP) and when handing it back (with the delivery OTP). If an item goes missing or comes back
+    // damaged, Resolve Hub compares these photos with the karigar's before/after photos and repair video.
+    if (o.mode === "pickup" && (action === "pickup" || action === "deliver")) {
+      const leg = action === "pickup" ? "pickup" : "delivery";
+      const file = typeof opts.handoverPhoto === "string" && PHOTO_FILE.test(opts.handoverPhoto) ? opts.handoverPhoto : undefined;
+      if (file) (o.handover ??= {})[leg] = { file, at: now(), by: opts.by ?? "Repair Saathi" };
+      else if (!opts.stage) throw new FlowError(`Take the ${leg} handover photo of the item in front of the customer first.`);
+      if (action === "pickup" && file && !opts.beforePhoto) opts = { ...opts, beforePhoto: file };
+    }
+
     // Phone bookings have no photo of the item, so whoever first handles it takes the "before" photo.
     // The AI repair check compares it with the karigar's after photo.
     if (needsPickupOtp) {
@@ -690,7 +724,7 @@ export async function advance(orderId: string, action: Action, opts: { otp?: str
 
     const k = readDB().karigars.find((x) => x.id === o.karigarId);
     const messages: Record<Action, string> = {
-      pickup: "Picked up by Repair Saathi. Pickup OTP verified and handover photo saved.",
+      pickup: o.handover?.pickup ? "Picked up by Repair Saathi. Pickup OTP verified and handover photo taken in front of the customer." : "Picked up by Repair Saathi. Pickup OTP verified.",
       drop_at_karigar:
         o.kind === "basket"
           ? `Dropped ${o.jobs?.length ?? 0} items at ${[...new Set((o.jobs ?? []).map((j) => readDB().karigars.find((x) => x.id === j.karigarId)?.shop))].join(", ")}.`
@@ -698,15 +732,19 @@ export async function advance(orderId: string, action: Action, opts: { otp?: str
       start_repair: o.mode === "home-visit" ? "Karigar arrived (OTP verified) and started the repair." : "Karigar inspected the item and started the repair.",
       mark_repaired: "Karigar marked the repair done and uploaded an after photo.",
       out_for_delivery: "Out for delivery. Your delivery OTP is on your order page; share it only when the item reaches you.",
-      deliver: "Delivered. Delivery OTP verified.",
+      deliver: o.handover?.delivery ? "Delivered. Delivery OTP verified and handover photo taken." : "Delivered. Delivery OTP verified.",
       cancel: "Booking cancelled by customer.",
     };
 
     if (action === "mark_repaired") {
       if (o.priceChange && ["pending", "awaiting_payment"].includes(o.priceChange.status)) throw new FlowError("Waiting for the customer to answer the price change");
       if (!opts.afterPhoto) throw new FlowError("Upload an after photo of the repaired item");
+      // The repair video: the karigar records the repair, showing the order tag at the start.
+      const video = typeof opts.repairVideo === "string" && VIDEO_FILE.test(opts.repairVideo) ? opts.repairVideo : undefined;
+      if (video) o.repairVideo = { file: video, at: now(), tag: videoTag(o) };
+      if (!o.repairVideo && !opts.stage) throw new FlowError(`Record the repair video first, showing the tag ${videoTag(o)} at the start.`);
       o.afterPhoto = opts.afterPhoto;
-      log(o, { status: "repaired", actor: "karigar", message: messages.mark_repaired });
+      log(o, { status: "repaired", actor: "karigar", message: o.repairVideo ? "Karigar marked the repair done, with an after photo and the repair video." : messages.mark_repaired });
       const check = await checkCompletion(o);
       o.completionCheck = check;
       if (!check.passed) {
@@ -859,7 +897,7 @@ async function settleInner(orderId: string): Promise<Order> {
           status: "paid_out",
           actor: "system",
           kind: "paypal",
-          message: `PayPal payout batch submitted: ${lines.map((l) => `${l.label} $${l.amount.toFixed(2)}`).join(", ")}. Sudhaar keeps $${o.split.platform.toFixed(2)}${o.donation ? `, $${o.donation.toFixed(2)} to the karigar tool fund` : ""}.`,
+          message: `PayPal payout batch submitted: ${lines.map((l) => `${l.label} $${l.amount.toFixed(2)}`).join(", ")}. Sudhaar keeps $${o.split.platform.toFixed(2)}${o.split.protect ? `, $${o.split.protect.toFixed(2)} to Sudhaar Protect (item insurance)` : ""}${o.donation ? `, $${o.donation.toFixed(2)} to the karigar tool fund` : ""}.`,
           ref: batch.batchId,
         });
       } catch (e) {
@@ -890,9 +928,9 @@ function payoutLines(o: Order) {
   type Line = { to: "karigar" | "saathi"; partnerId: string; label: string; receiver: string; amount: number; note: string; ref: string };
   let lines: Line[];
   if (o.kind === "basket" && o.jobs) {
-    // One payment in, several karigars out: each gets 90% of their own jobs.
+    // One payment in, several karigars out: each keeps 88% of their own jobs (orders before Sudhaar Protect: 90%).
     const byKarigar = new Map<string, number>();
-    for (const j of o.jobs) byKarigar.set(j.karigarId, round2((byKarigar.get(j.karigarId) ?? 0) + j.price * 0.9));
+    for (const j of o.jobs) byKarigar.set(j.karigarId, round2((byKarigar.get(j.karigarId) ?? 0) + j.price * karigarShareOf(o)));
     lines = [...byKarigar].map(([kid, amount], i) => {
       const kk = db.karigars.find((x) => x.id === kid)!;
       return { to: "karigar" as const, partnerId: kid, label: kk.shop, receiver: kk.payoutEmail, amount, note: `Sudhaar ${o.id}: Ghar Safai repairs. Thank you!`, ref: `${o.id}-K${i + 1}` };
@@ -1078,7 +1116,11 @@ export async function raiseComplaint(
   return o;
 }
 
-export async function resolveComplaint(orderId: string, complaintId: string, decision: { action: "refund" | "re_repair" | "rejected"; amount?: number; remarks?: string; by?: { id?: string; name: string } }): Promise<Order> {
+export async function resolveComplaint(
+  orderId: string,
+  complaintId: string,
+  decision: { action: "refund" | "re_repair" | "rejected" | "protect"; amount?: number; remarks?: string; by?: { id?: string; name: string }; provenAgainst?: "karigar" | "saathi" },
+): Promise<Order> {
   let decided = false;
   const o = await mutate(orderId, async (o) => {
     const c = o.complaints.find((x) => x.id === complaintId);
@@ -1092,6 +1134,13 @@ export async function resolveComplaint(orderId: string, complaintId: string, dec
       c.status = status;
       c.closedAt = now();
       if (c.resolution && remarks) c.resolution.remarks = remarks;
+      if (c.resolution && decision.provenAgainst) {
+        // Proven fault goes on the partner's eKYC certificate as a red flag (public at /id/<cert>).
+        c.resolution.provenAgainst = decision.provenAgainst;
+        const pid = decision.provenAgainst === "karigar" ? o.karigarId : o.saathiId;
+        activity(c, "admin", who, `Fault proven against the ${decision.provenAgainst}: red flag added to eKYC certificate ${certIdFor(decision.provenAgainst, pid)}`);
+        log(o, { actor: "admin", message: `Resolve Hub found the ${decision.provenAgainst} at fault. A red flag was added to their eKYC certificate.` });
+      }
       activity(c, "admin", who, action, remarks);
       if (remarks) (c.thread ??= []).push({ id: crypto.randomBytes(4).toString("hex"), at: now(), by: "admin", name: /sudhaar/i.test(who) ? who : `${who} (Sudhaar team)`, text: remarks });
     };
@@ -1127,6 +1176,15 @@ export async function resolveComplaint(orderId: string, complaintId: string, dec
         const d = india ? describeRazorpayError(e) : describePayPalError(e);
         throw new FlowError(`Refund failed: ${d.message}`, 502);
       }
+    } else if (decision.action === "protect") {
+      // Sudhaar Protect: the item was lost, stolen or ruined while with Sudhaar. The customer gets the item's
+      // full value (the AI new price at booking) from the Protect fund, not just their payment back.
+      if (!o.protect) throw new FlowError("This order was booked before Sudhaar Protect.");
+      const amount = round2(Math.min(decision.amount ?? o.protect.cover, o.protect.cover));
+      if (amount <= 0) throw new FlowError("Enter the amount to pay");
+      c.resolution = { action: "protect", amount, at: now() };
+      close("resolved", `Sudhaar Protect payout of $${amount.toFixed(2)} (item value) approved`);
+      log(o, { actor: "admin", kind: "paypal", message: `Sudhaar Protect pays the customer $${amount.toFixed(2)}, the full value of the item, from the Protect fund (2% + 2% of every order). Sandbox: recorded, transfer to the customer's UPI is queued.` });
     } else if (decision.action === "re_repair") {
       c.resolution = { action: "re_repair", at: now() };
       close("resolved", "Free warranty re-repair approved");
@@ -1205,7 +1263,8 @@ function reprice(o: Order) {
   if (o.discount?.coupon) o.discount.coupon.amount = round2(Math.min(o.discount.coupon.amount, Math.max(0, platformShare(o.repairCharge, o.pickupFee) - (o.discount.care ?? 0))));
   const split = computeSplit(o.repairCharge, o.pickupFee, o.donation, discountOf(o));
   o.total = split.total;
-  o.split = { karigar: split.karigar, saathi: split.saathi, platform: split.platform, donation: split.donation };
+  o.split = { karigar: split.karigar, saathi: split.saathi, platform: split.platform, donation: split.donation, protect: split.protect };
+  if (o.protect) o.protect.premium = split.protect;
 }
 
 export async function requestPriceChange(karigarId: string, orderId: string, input: { jobId?: string; newPrice: number; reason: string }): Promise<Order> {

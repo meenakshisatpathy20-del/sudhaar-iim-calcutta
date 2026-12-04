@@ -24,7 +24,7 @@ Step 4 waits until you pay; everything else is one press.
 | 4 | Pay by UPI, only held | "You pay by UPI, card or netbanking, but the money is only **held**. The karigar knows the money is there; you don't pay for something you haven't got back." → *pay* |
 | 5 | Saathi pickup | "A Repair Saathi, a student or local helper, collects it. The customer reads out an OTP, so the handover is proven. Guessing the code doesn't work: wrong tries lock it." |
 | 6 | Repair, photos checked | "The karigar uploads an after photo. AI compares before and after; if it's unsure, a person checks. AI never releases money." |
-| 7 | Captured and split | "Only when the customer gives the delivery OTP is the money taken, and it's split at once: the karigar keeps 90% of the repair, the Saathi most of the pickup fee, and this is what Sudhaar keeps." *(Point at the four numbers.)* |
+| 7 | Captured and split | "Only when the customer gives the delivery OTP is the money taken, and it's split at once: the karigar keeps 88% of the repair, the Saathi most of the pickup fee, and this is what Sudhaar keeps." *(Point at the four numbers.)* |
 | 8 | Trust Receipt | "Every step has its proof: a payment id, an OTP check, a photo review. A step only turns green when its evidence exists." |
 
 ## Questions this demo invites, and honest answers

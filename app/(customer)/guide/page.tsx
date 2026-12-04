@@ -27,7 +27,7 @@ const STORY: [string, string, string][] = [
   ["Customer", "On the order page: money is “Paid · on hold” (PayPal authorization). Note the pickup OTP and copy the live tracking link.", "/repairs"],
   ["Saathi", "In a private window, open Partner login → Saathi. Press Demo ride: the customer's map and tracking page show the Saathi moving with an ETA. Enter the pickup OTP.", "/partner"],
   ["Karigar", "Partner login → Karigar. Inspect & start repair, optionally Change price (the customer approves a second PayPal hold), upload an after photo, Mark repaired (Gemini checks the photo).", "/partner"],
-  ["Saathi", "Collect from karigar, then enter the delivery OTP. This captures the PayPal payment and sends Payouts to the karigar (90%) and Saathi (75% of pickup).", "/partner"],
+  ["Saathi", "Collect from karigar, then enter the delivery OTP. This captures the PayPal payment and sends Payouts to the karigar (88%) and Saathi (73% of pickup); 2% + 2% goes to Sudhaar Protect item insurance.", "/partner"],
   ["Customer", "See the PayPal invoice, item passport, rate the karigar and send a ₹20–100 tip (100% paid out). Open Resolve Hub, pick the repair and raise a claim to see Gemini's suggestion.", "/resolve"],
   ["Admin", "Partner login → Admin: money flow, PayPal activity, refund the claim, create a coupon, see Care members and the live fleet map.", "/partner"],
 ];
@@ -170,7 +170,7 @@ export default function GuidePage() {
         <Card>
           <CardContent className="space-y-1.5 text-sm">
             <p className="font-semibold">Money rules</p>
-            <p className="text-xs text-muted-foreground">Karigar keeps 90% of the repair price, the Saathi 75% of the pickup fee, tips 100%. Sudhaar keeps the rest. Payment is captured only after the delivery OTP.</p>
+            <p className="text-xs text-muted-foreground">Karigar keeps 88% of the repair price, the Saathi 73% of the pickup fee (2% of each insures the item), tips 100%. Sudhaar keeps the rest. Payment is captured only after the delivery OTP.</p>
           </CardContent>
         </Card>
         <Card>

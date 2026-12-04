@@ -9,7 +9,7 @@ import { Input } from "../ui/input";
 import { cn } from "@/lib/utils";
 import type { CallbackRequest, SmsMessage, Coupon, Order, VoiceCall } from "@/lib/types";
 
-export type Money = { held: number; captured: number; tipsIn: number; paidOut: number; refunded: number; discounts: number; careMembers: number; careMonthly: number };
+export type Money = { held: number; captured: number; tipsIn: number; paidOut: number; refunded: number; discounts: number; careMembers: number; careMonthly: number; protect?: { reserve?: number; collected: number; paid: number; balance: number; claims: number; coveredNow: number } };
 export type PayPalEvent = { at: string; orderId: string; message: string; ref: string; error: boolean };
 export type FleetRow = { id: string; name: string; vehicle: string; online: boolean; trips: number; location: { lat: number; lng: number; at: string; simulated: boolean } | null };
 export type AccountRow = { id: string; role: string; name: string; phone: string; createdAt: string; demo: boolean; care: string | null };
@@ -46,6 +46,12 @@ export function MoneyOverview({ m, orders, activity, webhooks, carePlan }: { m: 
           ["Discounts given", money(m.discounts), "Coupons + Care, from Sudhaar's share"],
           ["Care members", String(m.careMembers), "PayPal Subscriptions"],
           ["Care billing / month", money(m.careMonthly), "Covers free pickups"],
+          ...(m.protect
+            ? [
+                ["Sudhaar Protect fund", money(m.protect.balance), `Reserve ${money(m.protect.reserve ?? 0)} + 2% + 2% of each order (${money(m.protect.collected)}) − ${money(m.protect.paid)} paid`],
+                ["Items insured right now", money(m.protect.coveredNow), `${m.protect.claims} Protect payout(s) so far`],
+              ]
+            : []),
         ].map(([k, v, sub]) => (
           <div key={k} className="paper rounded-2xl p-3">
             <p className="font-display text-xl font-bold text-primary">{v}</p>

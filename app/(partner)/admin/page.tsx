@@ -8,7 +8,7 @@ import { AgGridReact } from "ag-grid-react";
 import { AllCommunityModule, ModuleRegistry, themeQuartz, type ColDef, type ICellRendererParams } from "ag-grid-community";
 import { api, money } from "@/components/api";
 import { STATUS_LABEL } from "@/components/StatusPill";
-import { CATEGORY_LABEL } from "@/lib/pricing";
+import { CATEGORY_LABEL, karigarShareOf } from "@/lib/pricing";
 import type { HealthReport, ServiceStatus } from "@/lib/health";
 import type { CompletionCheck, Coupon, Karigar, KarigarApplication, Order, Saathi } from "@/lib/types";
 import { ActivityList, CareAdmin, CouponsAdmin, FleetMap, MoneyOverview, PhoneLineAdmin, type AccountRow, type FleetRow, type Money, type PayPalEvent, type VoiceAdmin } from "@/components/admin/AdminExtras";
@@ -185,7 +185,7 @@ export default function Admin() {
         const mine = (data?.orders ?? []).filter((o) => (o.jobs?.length ? o.jobs.some((j) => j.karigarId === k.id) : o.karigarId === k.id));
         const earned = mine
           .filter((o) => o.paypal.payoutBatchId)
-          .reduce((s, o) => s + (o.jobs?.length ? o.jobs.filter((j) => j.karigarId === k.id).reduce((a, j) => a + j.price * 0.9, 0) : (o.payouts.find((p) => p.to === "karigar")?.amount ?? 0)), 0);
+          .reduce((s, o) => s + (o.jobs?.length ? o.jobs.filter((j) => j.karigarId === k.id).reduce((a, j) => a + j.price * karigarShareOf(o), 0) : (o.payouts.find((p) => p.to === "karigar")?.amount ?? 0)), 0);
         return { ...k, active: mine.filter((o) => !["paid_out", "cancelled", "awaiting_payment"].includes(o.status)).length, completed: mine.filter((o) => o.status === "paid_out").length, earned };
       }),
     [data],

@@ -22,17 +22,17 @@ export async function POST(req: Request) {
 
     if (step === "pickup") {
       // The Saathi arrives; the customer reads out the pickup OTP; the item goes to the karigar.
-      await advance(o.id, "pickup", { otp: o.pickupOtp });
+      await advance(o.id, "pickup", { otp: o.pickupOtp, handoverPhoto: o.beforePhoto, stage: true, by: "Stage demo" });
       await advance(o.id, "drop_at_karigar");
     } else if (step === "repair") {
       await advance(o.id, "start_repair");
-      const after = await advance(o.id, "mark_repaired", { afterPhoto });
+      const after = await advance(o.id, "mark_repaired", { afterPhoto, stage: true });
       // No AI verdict (or a doubtful one) goes to a person, exactly as in the real flow.
       if (after.status !== "repaired" && after.completionCheck?.needsReview) await reviewCompletion(o.id, { approve: true });
     } else if (step === "deliver") {
       // Out for delivery, then the customer gives the delivery OTP: capture, then the split to partners.
       await advance(o.id, "out_for_delivery");
-      await advance(o.id, "deliver", { otp: getOrder(o.id)!.deliveryOtp });
+      await advance(o.id, "deliver", { otp: getOrder(o.id)!.deliveryOtp, handoverPhoto: getOrder(o.id)!.afterPhoto, stage: true, by: "Stage demo" });
     } else throw new FlowError("Unknown step");
 
     return ok({ order: orderFor(customer, getOrder(o.id)!) });

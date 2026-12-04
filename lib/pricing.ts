@@ -32,10 +32,19 @@ export function pickupFee(distanceKm: number, size: ItemSize, mode: ServiceMode)
   return zone ? zone.fee[size] : null;
 }
 
+/**
+ * Who keeps what. A karigar's gross share is 90% of the repair and a Saathi's 75% of the pickup fee;
+ * 2 points of each (2% of the order line) go to Sudhaar Protect, the item insurance pool, so they keep 88% and 73%.
+ */
 export const SPLIT = {
-  karigarShareOfRepair: 0.9,
-  saathiShareOfPickup: 0.75,
+  karigarShareOfRepair: 0.88,
+  saathiShareOfPickup: 0.73,
+  protectFromRepair: 0.02,
+  protectFromPickup: 0.02,
 };
+
+/** The karigar's share of a repair on this order: 88% (90% on orders booked before Sudhaar Protect). */
+export const karigarShareOf = (o: { split: { protect?: number } }) => (o.split.protect === undefined ? 0.9 : SPLIT.karigarShareOfRepair);
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
 
@@ -57,14 +66,19 @@ export const orderPaise = (o: { jobs?: { price: number }[]; repairCharge: number
 export function computeSplit(repairCharge: number, fee: number, donation: number, discount = 0) {
   const karigar = round2(repairCharge * SPLIT.karigarShareOfRepair);
   const saathi = round2(fee * SPLIT.saathiShareOfPickup);
+  const protect = protectPremium(repairCharge, fee);
   const total = round2(repairCharge + fee + donation - discount);
-  // Platform keeps the remainder; donation goes to the karigar tool fund (held by the platform).
-  const platform = round2(total - karigar - saathi - donation);
-  return { karigar, saathi, platform, donation: round2(donation), total };
+  // Platform keeps the remainder; donation goes to the karigar tool fund and the premium to Sudhaar Protect (both held by the platform).
+  const platform = round2(total - karigar - saathi - donation - protect);
+  return { karigar, saathi, platform, donation: round2(donation), protect, total };
 }
 
 /** Sudhaar's share before any discount: the most a coupon can take off. */
-export const platformShare = (repairCharge: number, fee: number) => round2(repairCharge + fee - round2(repairCharge * SPLIT.karigarShareOfRepair) - round2(fee * SPLIT.saathiShareOfPickup));
+export const platformShare = (repairCharge: number, fee: number) =>
+  round2(repairCharge + fee - round2(repairCharge * SPLIT.karigarShareOfRepair) - round2(fee * SPLIT.saathiShareOfPickup) - protectPremium(repairCharge, fee));
+
+/** Sudhaar Protect premium on one order: 2% of the repair (from the karigar) + 2% of the pickup fee (from the Saathi). */
+export const protectPremium = (repairCharge: number, fee: number) => round2(repairCharge * SPLIT.protectFromRepair + fee * SPLIT.protectFromPickup);
 
 /** Sudhaar Care: a monthly PayPal subscription (USD, like everything in the sandbox). */
 export const CARE_PRICE_USD = 1.99;
