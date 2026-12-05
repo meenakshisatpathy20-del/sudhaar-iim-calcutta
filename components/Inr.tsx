@@ -9,6 +9,8 @@ import { useLang } from "./LanguageProvider";
 // USD amount PayPal holds and captures (INR_PER_USD in lib/pricing).
 const toRupees = (usd: number) => Math.round(usd * INR_PER_USD);
 export const rupees = (usd: number) => `₹${toRupees(usd).toLocaleString("en-IN")}`;
+/** Rupees first, then the USD amount PayPal actually moves, e.g. "₹337 ($3.96)". */
+export const rupeesUsd = (usd: number) => `${rupees(usd)} ($${usd.toFixed(2)})`;
 /** A bill total in rupees: the sum of the rounded lines, so the bill always adds up. */
 export const rupeeTotal = (...linesUsd: number[]) => `₹${linesUsd.reduce((s, u) => s + toRupees(u), 0).toLocaleString("en-IN")}`;
 

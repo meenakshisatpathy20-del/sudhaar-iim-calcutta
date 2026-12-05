@@ -1,9 +1,10 @@
 "use client";
 
+import { rupeesUsd } from "@/components/Inr";
 import Link from "next/link";
 import { useState } from "react";
 import { CheckCircle2, Circle, Fingerprint, History, KeyRound, ScanSearch, ShieldCheck, Video } from "lucide-react";
-import { api, money } from "@/components/api";
+import { api } from "@/components/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RepairVideo } from "@/components/VideoPicker";
@@ -230,7 +231,7 @@ export function VerifyPanel({
           </label>
           {o.protect && (
             <Button size="sm" className="w-full bg-teal text-white hover:bg-teal/90" disabled={busy} onClick={() => act({ action: "decide", decision: "protect", amount: o.protect!.cover, remarks, provenAgainst: fault || undefined })} data-demo="protect-payout">
-              <ShieldCheck /> Sudhaar Protect: pay item value {money(o.protect.cover)}
+              <ShieldCheck /> Sudhaar Protect: pay item value {rupeesUsd(o.protect.cover)}
             </Button>
           )}
           <div className="flex flex-wrap gap-2">

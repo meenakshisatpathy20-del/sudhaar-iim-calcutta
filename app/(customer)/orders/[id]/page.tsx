@@ -1,5 +1,6 @@
 "use client";
 
+import { rupeesUsd } from "@/components/Inr";
 import { RequireLogin } from "@/components/LoginSheet";
 import { orderRupees, rupees, rupeeTotal, UsdNote } from "@/components/Inr";
 import Link from "next/link";
@@ -375,11 +376,11 @@ function OrderPageInner({ params }: { params: Promise<{ id: string }> }) {
               <div className="space-y-1 rounded-2xl bg-muted/50 p-3 text-xs ring-1 ring-border">
                 <p className="mb-1 font-semibold">{t("oSplit")}</p>
                 {order.payouts.map((p) => (
-                  <Row key={`${p.to}-${p.label ?? ""}`} k={p.to === "karigar" ? `${p.label ?? "Karigar"} ${t("oKarigarShare")}` : `${p.label ?? t("oSaathi")} ${t("oSaathiShare")}`} v={`${money(p.amount)} · ${p.status}`} />
+                  <Row key={`${p.to}-${p.label ?? ""}`} k={p.to === "karigar" ? `${p.label ?? "Karigar"} ${t("oKarigarShare")}` : `${p.label ?? t("oSaathi")} ${t("oSaathiShare")}`} v={`${rupeesUsd(p.amount)} · ${p.status}`} />
                 ))}
-                {order.split.protect ? <Row k={t("oProtectShare")} v={money(order.split.protect)} /> : null}
-                <Row k="Sudhaar" v={money(order.split.platform)} />
-                {order.donation > 0 && <Row k={t("oToolFund")} v={money(order.donation)} />}
+                {order.split.protect ? <Row k={t("oProtectShare")} v={rupeesUsd(order.split.protect)} /> : null}
+                <Row k="Sudhaar" v={rupeesUsd(order.split.platform)} />
+                {order.donation > 0 && <Row k={t("oToolFund")} v={rupeesUsd(order.donation)} />}
               </div>
             )}
           </CardContent>

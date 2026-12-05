@@ -1,5 +1,6 @@
 "use client";
 
+import { rupeesUsd } from "@/components/Inr";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -213,8 +214,8 @@ function Parties({ order: o, claim: c, me, warrantyLeft }: { order: Order; claim
   const rows: [string, React.ReactNode][] = [
     [t("rhOrder"), me === "karigar" ? <span className="font-mono">{o.id}</span> : <Link href={`/orders/${o.id}`} className="font-mono text-primary underline">{o.id}</Link>],
     [t("rhCustomer"), me === "admin" ? o.customer.name : o.customer.name.split(" ")[0]],
-    [t("rhPaid"), money(o.total)],
-    ...(refunded > 0 ? ([[t("oRefunded"), money(refunded)]] as [string, React.ReactNode][]) : []),
+    [t("rhPaid"), rupeesUsd(o.total)],
+    ...(refunded > 0 ? ([[t("oRefunded"), rupeesUsd(refunded)]] as [string, React.ReactNode][]) : []),
     [t("rhWarranty"), warrantyLeft >= 0 ? t("rhDaysLeft", { n: warrantyLeft }) : t("rhWarrantyOver")],
     ["Invoice", <span key="i" className="font-mono">{o.paypal.invoiceId ?? (o.rail === "razorpay" ? `Razorpay · ${o.razorpay?.methodLabel ?? "UPI"}` : "—")}</span>],
     ["Capture", <span key="c" className="font-mono">{o.paypal.captureId ?? "—"}</span>],
