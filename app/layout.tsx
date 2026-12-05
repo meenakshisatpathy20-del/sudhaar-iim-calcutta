@@ -26,6 +26,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#fff8ee" };
+// Render every page on request. Azure kept serving pre-rendered HTML from an older build after redeploys,
+// so new pages (camera, Protect, certificates) did not show up until the cache was bypassed.
+export const dynamic = "force-dynamic";
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
